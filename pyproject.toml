@@ -1,6 +1,6 @@
 [project]
 name = "prepend-jira-ticket-pre-commit"
-version = "0.1.0"
+version = "0.2.0"
 description = "Pre-commit hook that prepends the Jira ticket from the branch name to the commit message"
 readme = "README.md"
 license = "MIT"
