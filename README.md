@@ -1,0 +1,1 @@
+# prepend-jira-ticket-pre-commit
