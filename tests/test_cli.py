@@ -136,6 +136,25 @@ def test_main_rejects_invalid_project(
     assert "is not a Jira project key" in capsys.readouterr().err
 
 
+@pytest.mark.usefixtures("repo")
+@pytest.mark.parametrize("subject", ["deps: x", "wip: x", "feat: x"])
+def test_main_with_commit_types(message_file: Path, subject: str) -> None:
+    message_file.write_text(f"{subject}\n")
+    args = ["--commit-type=deps", "--commit-type=wip", str(message_file)]
+    assert main(args) == 0
+    assert message_file.read_text() == subject.replace(": ", ": [ABC-123] ") + "\n"
+
+
+@pytest.mark.parametrize("value", ["deps:", "deps(npm)", "deps,wip", "2", ""])
+def test_main_rejects_invalid_commit_type(
+    value: str, message_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as error:
+        main([f"--commit-type={value}", str(message_file)])
+    assert error.value.code == 2
+    assert "is not a commit type" in capsys.readouterr().err
+
+
 def test_main_branch_without_ticket(git: Git, message_file: Path) -> None:
     git("checkout", "-b", "no-ticket")
     assert main([str(message_file)]) == 0

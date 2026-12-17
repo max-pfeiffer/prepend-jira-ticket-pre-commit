@@ -38,6 +38,12 @@ def test_commit(git: Git) -> None:
     assert last_message(git) == "ABC-123: subject\n\nbody"
 
 
+def test_conventional_commit(git: Git) -> None:
+    git("commit", "--allow-empty", "-m", "feat(api)!: subject", "-m", "body")
+    git("commit", "--allow-empty", "--amend", "--no-edit")
+    assert last_message(git) == "feat(api)!: [ABC-123] subject\n\nbody"
+
+
 def test_amend_does_not_prepend_twice(git: Git) -> None:
     git("commit", "--allow-empty", "-m", "subject")
     git("commit", "--allow-empty", "--amend", "--no-edit")
@@ -118,3 +124,9 @@ def test_project_option(repo: Path, git: Git) -> None:
     install_hook(repo, "--project=ABC")
     git("commit", "--allow-empty", "-m", "Use UTF-8 encoding")
     assert last_message(git) == "ABC-123: Use UTF-8 encoding"
+
+
+def test_commit_type_option(repo: Path, git: Git) -> None:
+    install_hook(repo, "--commit-type=deps")
+    git("commit", "--allow-empty", "-m", "deps: bump x")
+    assert last_message(git) == "deps: [ABC-123] bump x"

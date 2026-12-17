@@ -10,6 +10,8 @@ from pathlib import Path
 from prepend_jira_ticket.message import (
     ANY_TICKET,
     DEFAULT_COMMENT_PREFIX,
+    DEFAULT_COMMIT_PATTERN,
+    conventional_commit_pattern,
     extract_ticket,
     prepend_ticket,
     ticket_pattern,
@@ -66,12 +68,17 @@ def get_comment_prefix() -> str:
 
 
 def update_commit_message_file(
-    path: Path, ticket: str, pattern: re.Pattern[str] = ANY_TICKET
+    path: Path,
+    ticket: str,
+    pattern: re.Pattern[str] = ANY_TICKET,
+    commit_pattern: re.Pattern[str] = DEFAULT_COMMIT_PATTERN,
 ) -> None:
     """Prepend the ticket to the commit message stored in the file."""
     # surrogateescape and newline="" preserve other encodings and line endings.
     message = path.read_text(encoding="utf-8", errors="surrogateescape", newline="")
-    new_message = prepend_ticket(message, ticket, pattern, get_comment_prefix())
+    new_message = prepend_ticket(
+        message, ticket, pattern, get_comment_prefix(), commit_pattern
+    )
     if new_message != message:
         path.write_text(
             new_message, encoding="utf-8", errors="surrogateescape", newline=""
@@ -83,6 +90,15 @@ def project_key(value: str) -> str:
     if not re.fullmatch(r"[A-Z][A-Z0-9_]+", value):
         raise argparse.ArgumentTypeError(
             f"{value!r} is not a Jira project key, expected something like ABC"
+        )
+    return value
+
+
+def commit_type(value: str) -> str:
+    """Validate a conventional commit type given on the command line."""
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", value):
+        raise argparse.ArgumentTypeError(
+            f"{value!r} is not a commit type, expected something like deps"
         )
     return value
 
@@ -103,6 +119,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="only recognise tickets of this Jira project, can be repeated",
     )
     parser.add_argument(
+        "--commit-type",
+        action="append",
+        default=[],
+        type=commit_type,
+        metavar="TYPE",
+        dest="commit_types",
+        help="also recognise this conventional commit type, can be repeated",
+    )
+    parser.add_argument(
         "commit_msg_file", type=Path, help="file containing the commit message"
     )
     args = parser.parse_args(argv)
@@ -111,5 +136,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     branch = get_branch_name()
     ticket = extract_ticket(branch, pattern) if branch else None
     if ticket:
-        update_commit_message_file(args.commit_msg_file, ticket, pattern)
+        commit_pattern = conventional_commit_pattern(args.commit_types)
+        update_commit_message_file(
+            args.commit_msg_file, ticket, pattern, commit_pattern
+        )
     return 0

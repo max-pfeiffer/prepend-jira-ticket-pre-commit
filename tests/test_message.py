@@ -1,8 +1,11 @@
 import pytest
 
 from prepend_jira_ticket.message import (
+    CONVENTIONAL_COMMIT_TYPES,
     CUT_LINE,
+    add_ticket_to_subject,
     content_lines,
+    conventional_commit_pattern,
     extract_ticket,
     prepend_ticket,
     ticket_pattern,
@@ -73,6 +76,12 @@ def test_content_lines_skips_blank_lines_comments_and_scissors_section() -> None
         pytest.param("subject\n", "ABC-1: subject\n", id="newline"),
         pytest.param("s\n\nbody\n", "ABC-1: s\n\nbody\n", id="body"),
         pytest.param("s\r\n\r\nbody\r\n", "ABC-1: s\r\n\r\nbody\r\n", id="crlf"),
+        pytest.param(
+            "feat: s\n\nfix: body\n\nBREAKING CHANGE: x\n",
+            "feat: [ABC-1] s\n\nfix: body\n\nBREAKING CHANGE: x\n",
+            id="conventional",
+        ),
+        pytest.param("feat: s\r\n", "feat: [ABC-1] s\r\n", id="conventional-crlf"),
         pytest.param("\n\nsubject\n", "\n\nABC-1: subject\n", id="leading-blanks"),
         pytest.param("# hi\nsubject\n", "# hi\nABC-1: subject\n", id="comment-first"),
         pytest.param(
@@ -103,6 +112,8 @@ def test_prepend_ticket(message: str, expected: str) -> None:
         pytest.param(f"{SCISSORS_LINE}\ndiff --git\n", id="only-diff"),
         pytest.param("ABC-1: subject\n", id="same-ticket"),
         pytest.param("XYZ-9 subject\n", id="other-ticket"),
+        pytest.param("feat: [ABC-1] subject\n", id="conventional-ticket"),
+        pytest.param("feat(ABC-1): subject\n", id="ticket-in-scope"),
         pytest.param("subject\n\nRefs XYZ-9\n", id="ticket-in-body"),
         pytest.param("Merge commit 'abc123'\n", id="merge-commit"),
         pytest.param("fixup! subject\n", id="fixup"),
@@ -112,6 +123,73 @@ def test_prepend_ticket(message: str, expected: str) -> None:
 )
 def test_prepend_ticket_leaves_message_unchanged(message: str) -> None:
     assert prepend_ticket(message, "ABC-1") == message
+
+
+@pytest.mark.parametrize("commit_type", CONVENTIONAL_COMMIT_TYPES)
+@pytest.mark.parametrize("suffix", ["", "!", "(api)", "(api)!"])
+def test_add_ticket_to_conventional_subject(commit_type: str, suffix: str) -> None:
+    prefix = f"{commit_type}{suffix}:"
+    result = add_ticket_to_subject(f"{prefix} add login", "ABC-1")
+    assert result == f"{prefix} [ABC-1] add login"
+
+
+@pytest.mark.parametrize(
+    ("subject", "expected"),
+    [
+        pytest.param("Feat: x", "Feat: [ABC-1] x", id="capitalized"),
+        pytest.param("FIX(API)!: x", "FIX(API)!: [ABC-1] x", id="uppercase"),
+        pytest.param("fix(my api/v2): x", "fix(my api/v2): [ABC-1] x", id="scope"),
+        pytest.param("fix:x", "fix: [ABC-1] x", id="no-space"),
+        pytest.param("fix:   x", "fix: [ABC-1] x", id="many-spaces"),
+        pytest.param("wip(api): x", "wip(api): [ABC-1] x", id="other-type-scope"),
+        pytest.param("wip!: x", "wip!: [ABC-1] x", id="other-type-breaking"),
+        pytest.param("wip(a)!: x", "wip(a)!: [ABC-1] x", id="other-type-both"),
+        pytest.param("my-type2!: x", "my-type2!: [ABC-1] x", id="other-type-chars"),
+        pytest.param("revert: feat: x", "revert: [ABC-1] feat: x", id="revert"),
+    ],
+)
+def test_add_ticket_to_unusual_conventional_subject(
+    subject: str, expected: str
+) -> None:
+    assert add_ticket_to_subject(subject, "ABC-1") == expected
+
+
+@pytest.mark.parametrize(
+    "subject",
+    [
+        "add login",
+        "fix the login: part 2",
+        "feature: x",
+        "prefix: x",
+        "note: x",
+        "deps: x",
+        "call main(argv): x",
+        "wip(): x",
+        "feat : x",
+        "feat(): x",
+        "feat:",
+        "feat: ",
+        "[feat]: x",
+    ],
+)
+def test_add_ticket_to_other_subject(subject: str) -> None:
+    assert add_ticket_to_subject(subject, "ABC-1") == f"ABC-1: {subject}"
+
+
+@pytest.mark.parametrize(
+    ("subject", "expected"),
+    [
+        ("deps: x", "deps: [ABC-1] x"),
+        ("Deps(npm)!: x", "Deps(npm)!: [ABC-1] x"),
+        ("wip: x", "wip: [ABC-1] x"),
+        ("feat: x", "feat: [ABC-1] x"),
+        ("note: x", "ABC-1: note: x"),
+        ("deps-dev: x", "ABC-1: deps-dev: x"),
+    ],
+)
+def test_add_ticket_to_subject_with_extra_types(subject: str, expected: str) -> None:
+    pattern = conventional_commit_pattern(["deps", "wip"])
+    assert add_ticket_to_subject(subject, "ABC-1", pattern) == expected
 
 
 def test_prepend_ticket_ignores_tickets_not_matching_the_pattern() -> None:
