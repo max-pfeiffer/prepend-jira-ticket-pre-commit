@@ -1,4 +1,15 @@
+[![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https://raw.githubusercontent.com/max-pfeiffer/prepend-jira-ticket-pre-commit/main/pyproject.toml&logo=python&logoColor=white)](https://www.python.org/)
+[![pre-commit](https://img.shields.io/badge/pre--commit-hook-FAB040?logo=pre-commit&logoColor=white)](https://pre-commit.com/)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://docs.astral.sh/uv/)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://docs.astral.sh/ruff/)
+[![ty](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ty/main/assets/badge/v0.json)](https://docs.astral.sh/ty/)
+[![pytest](https://img.shields.io/badge/pytest-0A9EDC?logo=pytest&logoColor=white)](https://docs.pytest.org/)
+
+[![CI](https://github.com/max-pfeiffer/prepend-jira-ticket-pre-commit/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/max-pfeiffer/prepend-jira-ticket-pre-commit/actions/workflows/test.yml)
+[![Release Please](https://github.com/max-pfeiffer/prepend-jira-ticket-pre-commit/actions/workflows/release-please.yml/badge.svg?branch=main)](https://github.com/max-pfeiffer/prepend-jira-ticket-pre-commit/actions/workflows/release-please.yml)
+
 # prepend-jira-ticket-pre-commit
+
 
 A [pre-commit](https://pre-commit.com/) hook that takes the Jira ticket from the current branch name and prepends it to the commit message.
 
