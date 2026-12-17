@@ -1,0 +1,41 @@
+[project]
+name = "prepend-jira-ticket-pre-commit"
+version = "0.1.0"
+description = "Pre-commit hook that prepends the Jira ticket from the branch name to the commit message"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Max Pfeiffer" }]
+requires-python = ">=3.13"
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/max-pfeiffer/prepend-jira-ticket-pre-commit"
+
+[project.scripts]
+prepend-jira-ticket = "prepend_jira_ticket.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11.19,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "prepend_jira_ticket"
+
+[tool.pytest]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--strict-config", "--cov", "--cov-report=term-missing"]
+
+[tool.coverage.run]
+source = ["prepend_jira_ticket"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 100
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ty>=1.4.0",
+]

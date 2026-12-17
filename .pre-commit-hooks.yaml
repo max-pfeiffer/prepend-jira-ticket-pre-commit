@@ -1,0 +1,7 @@
+- id: prepend-jira-ticket
+  name: Prepend Jira ticket
+  description: Prepends the Jira ticket from the branch name to the commit message
+  entry: prepend-jira-ticket
+  language: python
+  always_run: true
+  stages: [commit-msg]
