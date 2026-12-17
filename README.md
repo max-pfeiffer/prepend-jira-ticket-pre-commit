@@ -4,6 +4,16 @@ A [pre-commit](https://pre-commit.com/) hook that takes the Jira ticket from the
 
 On the branch `feature/ABC-123-login`, `git commit -m "Add login form"` creates the commit `ABC-123: Add login form`.
 
+[Conventional Commits](https://www.conventionalcommits.org/) stay valid, because the ticket is added after the prefix:
+
+| Commit message | Result |
+| --- | --- |
+| `Add login form` | `ABC-123: Add login form` |
+| `feat: add login form` | `feat: [ABC-123] add login form` |
+| `feat(api)!: add login form` | `feat(api)!: [ABC-123] add login form` |
+
+The types `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style` and `test` are always recognised, in upper or lower case. Any other type is recognised if it has a scope or a `!`, like `wip(api): ...`. Without them, a message like `deps: ...` could be ordinary text and becomes `ABC-123: deps: ...`, unless you [add the type](#add-commit-types).
+
 The commit message is left unchanged if
 
 - the branch name contains no Jira ticket, or HEAD is detached
@@ -44,6 +54,19 @@ Text like `UTF-8` or `SHA-256` looks exactly like a Jira ticket. List your proje
 ```
 
 Tickets of all other projects are then ignored, in the branch name and in the commit message. Project keys containing underscores are only recognised if you list them here.
+
+### Add commit types
+
+If you use other Conventional Commits types, list them:
+
+```yaml
+      - id: prepend-jira-ticket
+        args: [--commit-type=deps, --commit-type=wip]
+```
+
+### Use it with commitlint
+
+List the commitlint hook before this one, so that it checks the message you wrote. Otherwise the ticket can hide a wrongly capitalised description from commitlint. If commitlint also runs in CI, keep in mind that the ticket counts towards its header length limit.
 
 ### Install the hook
 
