@@ -1,3 +1,4 @@
+import os
 import runpy
 from pathlib import Path
 
@@ -6,6 +7,7 @@ from conftest import Git
 
 from prepend_jira_ticket.cli import (
     get_branch_name,
+    get_comment_prefix,
     main,
     update_commit_message_file,
 )
@@ -23,24 +25,56 @@ def test_get_branch_name() -> None:
     assert get_branch_name() == "feature/ABC-123-login"
 
 
-def test_get_branch_name_detached_head(git: Git) -> None:
+def test_get_branch_name_detached_head(
+    git: Git, capsys: pytest.CaptureFixture[str]
+) -> None:
     git("commit", "--allow-empty", "-m", "initial")
     git("checkout", "--detach")
     assert get_branch_name() is None
+    assert capsys.readouterr().err == ""
 
 
 def test_get_branch_name_outside_repo(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("GIT_DIR", str(tmp_path / "missing"))
     assert get_branch_name() is None
+    assert "warning: git symbolic-ref failed: fatal:" in capsys.readouterr().err
 
 
-def test_get_branch_name_git_not_installed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_main_git_not_installed(
+    message_file: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.setenv("PATH", str(tmp_path))
-    assert get_branch_name() is None
+    assert main([str(message_file)]) == 0
+    assert message_file.read_text() == "subject\n"
+    assert "warning: could not run git" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("config", "expected"),
+    [
+        pytest.param([], "#", id="default"),
+        pytest.param([("core.commentChar", ";")], ";", id="char"),
+        pytest.param([("core.commentString", "//")], "//", id="string"),
+        pytest.param(
+            [("core.commentChar", ";"), ("core.commentString", "//")],
+            "//",
+            id="last-one-wins",
+        ),
+        pytest.param([("core.commentChar", "auto")], "#", id="auto"),
+        pytest.param([("core.commentChar", "")], "#", id="empty"),
+    ],
+)
+def test_get_comment_prefix(
+    git: Git, config: list[tuple[str, str]], expected: str
+) -> None:
+    for name, value in config:
+        git("config", name, value)
+    assert get_comment_prefix() == expected
 
 
 @pytest.mark.parametrize(
@@ -64,15 +98,42 @@ def test_update_commit_message_file_does_not_write_unchanged_message(
     message_file: Path,
 ) -> None:
     message_file.write_bytes(b"XYZ-9: subject\n")
-    message_file.chmod(0o444)
+    os.utime(message_file, (0, 0))
     update_commit_message_file(message_file, "ABC-1")
     assert message_file.read_bytes() == b"XYZ-9: subject\n"
+    assert message_file.stat().st_mtime == 0
 
 
 @pytest.mark.usefixtures("repo")
-def test_main_prepends_ticket(message_file: Path) -> None:
+def test_main_prepends_ticket(
+    message_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     assert main([str(message_file)]) == 0
     assert message_file.read_text() == "ABC-123: subject\n"
+    assert capsys.readouterr().err == ""
+
+
+def test_main_with_projects(git: Git, message_file: Path) -> None:
+    git("checkout", "-b", "UTF-8-fix-for-XYZ-9")
+    message_file.write_text("Use UTF-8\n")
+    assert main(["--project=ABC", "--project=XYZ", str(message_file)]) == 0
+    assert message_file.read_text() == "XYZ-9: Use UTF-8\n"
+
+
+@pytest.mark.usefixtures("repo")
+def test_main_branch_of_other_project(message_file: Path) -> None:
+    assert main(["--project=XYZ", str(message_file)]) == 0
+    assert message_file.read_text() == "subject\n"
+
+
+@pytest.mark.parametrize("key", ["abc", "ABC-1", "A", "ABC,XYZ", ""])
+def test_main_rejects_invalid_project(
+    key: str, message_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as error:
+        main([f"--project={key}", str(message_file)])
+    assert error.value.code == 2
+    assert "is not a Jira project key" in capsys.readouterr().err
 
 
 def test_main_branch_without_ticket(git: Git, message_file: Path) -> None:
